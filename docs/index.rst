@@ -9,8 +9,9 @@ Every add-on release is verified with a specific |NCS| version, which you get au
 
 This documentation covers the add-ons developed and maintained by Nordic Semiconductor:
 
-* :ref:`addon_overview` lists all add-ons with their releases, documentation, and status.
-* :ref:`working_with_addons` describes how to install an add-on.
+* :ref:`addon_catalog` lists standard add-ons (releases and documentation) and :ref:`addon_catalog_templates` for application templates with latest-only docs.
+* :ref:`addon_overview` explains how add-ons relate to |NCS| releases.
+* :ref:`working_with_addons` describes workspace setup (|nRFVSC| and west) for any add-on.
 * :ref:`ncs_compatibility` lists the add-on releases that are compatible with each |NCS| version.
 
 .. toctree::
@@ -19,6 +20,7 @@ This documentation covers the add-ons developed and maintained by Nordic Semicon
    :hidden:
 
    addon_overview
+   addon_catalog
    working_with_addons
    compatibility
 

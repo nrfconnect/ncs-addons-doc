@@ -8,6 +8,7 @@
 
 .. ### Tools and support
 
+.. _`nRF Util`: https://www.nordicsemi.com/Products/Development-tools/nRF-Util
 .. _`nRF Connect for VS Code`: https://docs.nordicsemi.com/bundle/nrf-connect-vscode/page/index.html
 .. _`DevZone`: https://devzone.nordicsemi.com
 .. _`Nordic Developer Academy`: https://academy.nordicsemi.com
@@ -15,3 +16,5 @@
 .. ### This repository
 
 .. _`ncs-addons-doc repository`: https://github.com/nrfconnect/ncs-addons-doc
+.. _`nRF Connect SDK Add-ons`: https://nrfconnectdocs.nordicsemi.com/addons/addon-index/latest/index.html
+.. _`ncs-app-index`: https://github.com/nrfconnect/ncs-app-index

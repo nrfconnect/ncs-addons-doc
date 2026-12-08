@@ -18,6 +18,10 @@ and tables behave exactly like hand-written ones::
    .. addon-catalog:: recent
       :limit: 10
 
+   .. addon-catalog:: templates_overview
+
+   .. addon-catalog:: template_sections
+
 The ``sections`` view generates one second-level section per add-on, using
 ``*`` as the title underline, and a ``addon_<id>`` label for each of them.
 The details and the release table of each add-on are placed in a collapsed
@@ -49,6 +53,7 @@ EMPTY = '—'
 
 RELEASE_TYPES = ('release', 'preview')
 STATUSES = ('Supported', 'Experimental', 'Maintenance')
+CATALOG_TIERS = ('standard', 'template')
 
 BADGES = {
     'latest': 'Latest',
@@ -62,9 +67,10 @@ BADGES = {
 # Statuses that are highlighted next to the add-on name in the overview table.
 HIGHLIGHTED_STATUSES = ('experimental', 'maintenance')
 
-ADDON_REQUIRED = ('id', 'name', 'repo', 'docs', 'summary', 'description', 'status', 'releases')
-ADDON_OPTIONAL = ('docs_index', 'release_notes', 'setup', 'maturity', 'note', 'technologies',
-                  'socs', 'requires', 'links')
+ADDON_REQUIRED_STANDARD = ('id', 'name', 'repo', 'docs', 'summary', 'description', 'status', 'releases')
+ADDON_REQUIRED_TEMPLATE = ('id', 'name', 'repo', 'summary', 'description', 'status', 'releases')
+ADDON_OPTIONAL = ('docs', 'docs_index', 'release_notes', 'setup', 'maturity', 'note', 'technologies',
+                  'socs', 'requires', 'links', 'catalog_tier', 'documentation_url')
 RELEASE_REQUIRED = ('version', 'tag', 'date', 'ncs')
 RELEASE_OPTIONAL = ('type', 'docs', 'release_notes', 'notes')
 
@@ -121,6 +127,12 @@ class Addon:
     socs: list[str] = field(default_factory=list)
     requires: list[str] = field(default_factory=list)
     links: list[dict[str, str]] = field(default_factory=list)
+    catalog_tier: str = 'standard'
+    documentation_url: str | None = None
+
+    @property
+    def is_template(self) -> bool:
+        return self.catalog_tier == 'template'
 
     @property
     def label(self) -> str:
@@ -142,6 +154,13 @@ class Addon:
 
     def page_url(self, folder: str, page: str | None = None) -> str:
         return f'{self.docs}/{folder}/{page or self.docs_index}'
+
+    def documentation_index_url(self) -> str | None:
+        if self.documentation_url:
+            return self.documentation_url
+        if self.docs:
+            return self.page_url('latest')
+        return None
 
     def release_docs_url(self, release: Release) -> str | None:
         return self.page_url(release.docs) if release.docs else None
@@ -201,9 +220,21 @@ def _parse_release(data: dict, where: str) -> Release:
 
 def _parse_addon(data: dict, index: int) -> Addon:
     where = f'add-on #{index + 1} ({data.get("id", "?") if isinstance(data, dict) else "?"})'
-    _check_keys(data, ADDON_REQUIRED, ADDON_OPTIONAL, where)
+    catalog_tier = str(data.get('catalog_tier', 'standard'))
+    if catalog_tier not in CATALOG_TIERS:
+        raise CatalogError(f'{where}: catalog_tier must be one of {", ".join(CATALOG_TIERS)}')
+    required = ADDON_REQUIRED_TEMPLATE if catalog_tier == 'template' else ADDON_REQUIRED_STANDARD
+    _check_keys(data, required, ADDON_OPTIONAL, where)
     if data['status'] not in STATUSES:
         raise CatalogError(f'{where}: status must be one of {", ".join(STATUSES)}')
+    documentation_url = data.get('documentation_url')
+    if documentation_url:
+        documentation_url = str(documentation_url).rstrip('/')
+    docs = data.get('docs')
+    if catalog_tier == 'template' and not documentation_url and not docs:
+        raise CatalogError(f'{where}: template add-ons need documentation_url or docs')
+    if docs:
+        docs = str(docs).rstrip('/')
     releases = [
         _parse_release(release, f'{where}, release #{i + 1}')
         for i, release in enumerate(data['releases'])
@@ -221,7 +252,7 @@ def _parse_addon(data: dict, index: int) -> Addon:
         id=str(data['id']),
         name=str(data['name']),
         repo=str(data['repo']).rstrip('/'),
-        docs=str(data['docs']).rstrip('/'),
+        docs=docs or '',
         summary=str(data['summary']).strip(),
         description=str(data['description']).strip(),
         status=str(data['status']),
@@ -235,6 +266,8 @@ def _parse_addon(data: dict, index: int) -> Addon:
         socs=[str(s) for s in data.get('socs', [])],
         requires=[str(r) for r in data.get('requires', [])],
         links=list(data.get('links', [])),
+        catalog_tier=catalog_tier,
+        documentation_url=documentation_url,
     )
 
 
@@ -328,12 +361,18 @@ class _Renderer:
         self.by_id = {addon.id: addon for addon in addons}
         self.ncs = ncs_docs_url.rstrip('/')
 
+    def _standard_addons(self) -> list[Addon]:
+        return [addon for addon in self.addons if not addon.is_template]
+
+    def _template_addons(self) -> list[Addon]:
+        return [addon for addon in self.addons if addon.is_template]
+
     def used_by(self, addon: Addon) -> list[Addon]:
         return [other for other in self.addons if addon.id in other.requires]
 
     def overview(self, _options: dict) -> list[str]:
         rows = []
-        for addon in self.addons:
+        for addon in self._standard_addons():
             latest = addon.latest
             if latest:
                 docs_url = addon.release_docs_url(latest)
@@ -347,6 +386,53 @@ class _Renderer:
             header=['Add-on', 'Description', 'Latest release', 'nRF Connect SDK'],
             css_class='addon-overview',
         )
+
+    def templates_overview(self, _options: dict) -> list[str]:
+        rows = []
+        for addon in self._template_addons():
+            docs_url = addon.documentation_index_url()
+            docs = _link('Documentation', docs_url) if docs_url else EMPTY
+            rows.append([_ref(addon) + _highlighted_status_badge(addon), addon.summary, docs])
+        return _list_table(
+            rows,
+            header=['Add-on', 'Description', 'Documentation'],
+            css_class='addon-templates-overview',
+        )
+
+    def _template_info_rows(self, addon: Addon) -> list[list[str]]:
+        rows = []
+        latest = addon.latest
+        if latest:
+            rows.append([
+                'Verified with nRF Connect SDK',
+                _ncs_link(self.ncs, latest.ncs),
+            ])
+        docs_url = addon.documentation_index_url()
+        if docs_url:
+            rows.append(['Documentation', _link('Latest documentation', docs_url)])
+        rows.append(['Source code', _link(addon.repo_slug, addon.repo)])
+        status = _badge(addon.status.lower())
+        if addon.maturity and addon.docs:
+            maturity_url = addon.page_url('latest', addon.maturity)
+            status += ' | ' + _link('Software maturity levels', maturity_url)
+        rows.append(['Status', status])
+        if addon.technologies:
+            rows.append(['Technologies', ', '.join(addon.technologies)])
+        if addon.socs:
+            rows.append(['Supported SoCs', ', '.join(addon.socs)])
+        if addon.requires:
+            rows.append(['Builds on', ', '.join(_ref(self.by_id[r]) for r in addon.requires)])
+        if addon.links:
+            links = []
+            for link in addon.links:
+                url = link.get('url') or (
+                    addon.page_url('latest', link['page']) if addon.docs else None
+                )
+                if url:
+                    links.append(_link(link['title'], url))
+            if links:
+                rows.append(['More information', ' | '.join(links)])
+        return rows
 
     def _info_rows(self, addon: Addon) -> list[list[str]]:
         rows = []
@@ -434,9 +520,20 @@ class _Renderer:
             rows.append(row)
         return header, rows
 
+    def template_sections(self, _options: dict) -> list[str]:
+        lines = []
+        for addon in self._template_addons():
+            lines += [f'.. _{addon.label}:', '', addon.name, SECTION_CHAR * len(addon.name), '']
+            lines += addon.description.splitlines() + ['']
+            if addon.note:
+                lines += ['.. note::'] + _indent(addon.note) + ['']
+            info = _list_table(self._template_info_rows(addon), css_class='addon-info', stub_columns=1)
+            lines += info
+        return lines
+
     def sections(self, _options: dict) -> list[str]:
         lines = []
-        for addon in self.addons:
+        for addon in self._standard_addons():
             lines += [f'.. _{addon.label}:', '', addon.name, SECTION_CHAR * len(addon.name), '']
             lines += addon.description.splitlines() + ['']
             if addon.note:
@@ -450,37 +547,65 @@ class _Renderer:
             lines += _indent('\n'.join(releases)) + ['']
         return lines
 
+    def _compatible_release_cell(self, addon: Addon, releases: list[Release]) -> str:
+        if not releases:
+            return EMPTY
+        versions = []
+        for release in sorted(releases, key=lambda r: version_key(r.version)):
+            docs_url = addon.release_docs_url(release)
+            text = _link(f'v{release.version}', docs_url) if docs_url else f'v{release.version}'
+            if release.is_preview:
+                text += f' {_badge("preview")}'
+            versions.append(text)
+        return ', '.join(versions)
+
+    def _compatibility_detail_table(self, ncs: str,
+                                    by_ncs: dict[str, list[tuple[Addon, Release]]]) -> list[str]:
+        inner = [
+            '.. list-table::',
+            '   :widths: 42 58',
+            '   :class: addon-compatibility-detail',
+            '',
+            '   * - Add-on',
+            '     - Compatible release',
+        ]
+        for addon in self._standard_addons():
+            matched = [r for a, r in by_ncs[ncs] if a is addon]
+            inner.append(f'   * - {_ref(addon)}')
+            inner.append(f'     - {self._compatible_release_cell(addon, matched)}')
+        inner.append('')
+        return inner
+
     def compatibility(self, _options: dict) -> list[str]:
         by_ncs: dict[str, list[tuple[Addon, Release]]] = {}
-        for addon in self.addons:
+        for addon in self._standard_addons():
             for release in addon.releases:
                 by_ncs.setdefault(release.ncs, []).append((addon, release))
 
-        rows = []
+        lines = [
+            '.. list-table::',
+            '   :header-rows: 1',
+            '   :widths: 18 82',
+            '   :class: addon-compatibility',
+            '',
+            '   * - nRF Connect SDK',
+            '     - Compatible add-on releases',
+        ]
         for ncs in sorted(by_ncs, key=version_key, reverse=True):
-            items = []
-            for addon in self.addons:
-                releases = [r for a, r in by_ncs[ncs] if a is addon]
-                if not releases:
-                    continue
-                versions = []
-                for release in sorted(releases, key=lambda r: version_key(r.version)):
-                    docs_url = addon.release_docs_url(release)
-                    text = _link(f'v{release.version}', docs_url) if docs_url else f'v{release.version}'
-                    if release.is_preview:
-                        text += f' {_badge("preview")}'
-                    versions.append(text)
-                items.append(f'* {_ref(addon)}: {", ".join(versions)}')
-            rows.append([_ncs_link(self.ncs, ncs), '\n'.join(items)])
-        return _list_table(
-            rows,
-            header=['nRF Connect SDK', 'Compatible add-on releases'],
-            css_class='addon-compatibility',
-        )
+            lines.append(f'   * - {_ncs_link(self.ncs, ncs)}')
+            lines.append('     -')
+            for inner_line in self._compatibility_detail_table(ncs, by_ncs):
+                lines.append(f'       {inner_line}' if inner_line else '')
+            lines.append('')
+        return lines
 
     def recent(self, options: dict) -> list[str]:
         limit = options.get('limit', 10)
-        releases = [(addon, release) for addon in self.addons for release in addon.releases]
+        releases = [
+            (addon, release)
+            for addon in self._standard_addons()
+            for release in addon.releases
+        ]
         releases.sort(key=lambda item: (item[1].date, version_key(item[1].version)), reverse=True)
         rows = []
         for addon, release in releases[:limit]:
@@ -497,7 +622,7 @@ class _Renderer:
         )
 
 
-VIEWS = ('overview', 'sections', 'compatibility', 'recent')
+VIEWS = ('overview', 'sections', 'compatibility', 'recent', 'templates_overview', 'template_sections')
 
 
 class AddonCatalogDirective(SphinxDirective):
@@ -543,7 +668,8 @@ def _export_json(app: Sphinx, exception: Exception | None) -> None:
             raw['date'] = release.date.isoformat()
             raw['docs_url'] = addon.release_docs_url(release)
             raw['release_notes_url'] = addon.release_notes_url(release)
-        item['development_docs_url'] = addon.page_url('latest')
+        item['development_docs_url'] = addon.page_url('latest') if addon.docs else None
+        item['documentation_index_url'] = addon.documentation_index_url()
         data['addons'].append(item)
     out = Path(app.outdir) / 'addons.json'
     out.write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8')

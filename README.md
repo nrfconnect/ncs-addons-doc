@@ -13,7 +13,8 @@ The **nRF Connect SDK Add-ons** button in the header of the nRF Connect SDK docu
 | --- | --- |
 | `docs/addons.yml` | Add-on catalog: the single source of all add-on and release information. |
 | `docs/index.rst` | Landing page with a short introduction and the recent releases. |
-| `docs/addon_overview.rst` | Overview table, how to choose a version, and one section per add-on. |
+| `docs/addon_catalog.rst` | Standard add-on table, version guidance, sections, and application templates with latest-only docs. |
+| `docs/addon_overview.rst` | How add-ons relate to |NCS| (release model, documentation, support). |
 | `docs/working_with_addons.rst` | Common information about add-ons and how to install them. |
 | `docs/compatibility.rst` | The nRF Connect SDK compatibility matrix. |
 | `docs/_extensions/addon_catalog.py` | Sphinx extension that renders the catalog (`addon-catalog` directive). |
@@ -62,7 +63,8 @@ A new release usually goes at the top, but a maintenance release of an older rel
 * Use `docs: false` if the documentation of the release is not published.
 * Use `release_notes: <page>` if the release notes page of this release differs from the add-on default.
 
-The latest release (the highest version that is not a preview), the overview table, the recent releases table, and the compatibility matrix are updated automatically.
+The latest release (the highest version that is not a preview), the overview table, the recent releases table, and the compatibility matrix are updated automatically for **standard** add-ons.
+Use `catalog_tier: template` for application templates whose hosted documentation publishes only the latest revision; they appear under **Application templates** on the catalog page and are omitted from the compatibility matrix and recent releases.
 
 ### Adding an add-on
 

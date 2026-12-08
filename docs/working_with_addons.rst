@@ -7,222 +7,216 @@ Working with add-ons
    :local:
    :depth: 2
 
-This page describes what the |NCS| add-ons are, how they relate to the |NCS|, and how to install them.
-The installation steps are the same for all add-ons.
-For add-on-specific requirements, always check the *Requirements and setup* page of the add-on, linked in its section on the :ref:`addon_overview` page.
-To choose the right add-on version, see :ref:`addons_choosing_version`.
+This page documents the shared west workspace setup for every add-on: choosing a release, installing the workspace with |nRFVSC| or west, and building a first sample.
+Each add-on *Requirements and setup* page (linked from :ref:`addon_catalog`) covers what this page does not: licenses, hardware, partner tools, and any non-standard west flow.
 
-.. _addons_about:
+.. _working_with_addons_choose_an_add_on:
 
-About add-ons
-*************
+Choosing an add-on
+******************
 
-An add-on is a set of software components, such as libraries, protocol stacks, samples, and applications, that extends the |NCS|.
-Add-ons are delivered outside of the |NCS| repositories, and each add-on has its own GitHub repository.
+On :ref:`addon_catalog`, select an add-on you want to work with, and note the following information:
 
-The repository of an add-on is also a `west <West_>`_ manifest repository.
-Its :file:`west.yml` file defines the |NCS| revision and any other add-ons or modules that the add-on needs.
-When you initialize a workspace from an add-on, west fetches the add-on together with all of these dependencies, so you get a complete and consistent development environment.
+.. list-table::
+   :header-rows: 1
+   :widths: 22 18 60
 
-Add-ons have the following characteristics:
+   * - Item
+     - Location
+     - Description
+   * - Add-on and ``release_tag``
+     - :ref:`addon_catalog`
+     - Specific release tag or ``main`` for the development version.
+   * - ``repository_URL`` and ``add-on-folder``
+     - :ref:`addon_catalog`
+     - ``repository_URL`` is the HTTPS URL for ``west init -m``.
+       ``add-on-folder`` is the clone directory and ``west config manifest.path`` value (often the repository name, for example ``ncs-zigbee``).
+   * - |NCS| revision (toolchain)
+     - :ref:`ncs_compatibility`
 
-* Each add-on follows its own release cycle, independently of the |NCS| releases.
-* Each add-on release is verified with one specific |NCS| version.
-  See :ref:`ncs_compatibility` for an overview.
-* Each add-on has its own documentation, published for every release.
-* Some add-ons build on other add-ons.
-  For example, the :ref:`Matter and Zigbee add-on <addon_ncs-matter-zigbee>` uses the :ref:`Zigbee R23 add-on <addon_ncs-zigbee>`.
-  In such cases, the add-on manifest fetches the required add-ons for you.
+       :ref:`addon_catalog`
+     - |NCS| release the add-on release was verified against; sets the sdk-manager toolchain version for command-line work.
 
-.. _addons_installing:
+Installing the toolchain
+*************************
+
+Install host prerequisites and the |NCS| toolchain using `Installing the nRF Connect SDK`_, for the |NCS| revision paired with your add-on release (:ref:`ncs_compatibility` and :ref:`addon_catalog`).
+
+.. _ncs_addons_setup_steps:
 
 Installing an add-on
 ********************
 
-Installing an add-on creates a new workspace that contains the add-on and the compatible version of the |NCS|.
+After toolchain installation, fetch the west workspace with |nRFVSC| or the command line.
 
-Before you start, complete the following steps:
+.. note::
 
-1. Install the |NCS| prerequisites and toolchain as described in `Installing the nRF Connect SDK`_.
-   Use the toolchain of the |NCS| version that is compatible with the add-on release you want to install.
-#. Check the *Requirements and setup* page of the add-on for additional requirements, such as supported development kits, licenses, or additional tools.
-
-Then, install the add-on using one of the following methods:
+   Some add-ons might require accounts, license review, or restricted tooling before you fetch the workspace.
+   Open :guilabel:`Getting started` → *Requirements and setup* on the catalog entry and complete those items before ``west init`` or ``west update``.
 
 .. tabs::
 
    .. group-tab:: nRF Connect for VS Code
 
-      To install an add-on using the |nRFVSC|, complete the following steps:
-
-      1. Open the nRF Connect extension in Visual Studio Code by clicking its icon in the :guilabel:`Activity Bar`.
-      #. In the extension's :guilabel:`Welcome View`, click :guilabel:`Create a new application`.
+      #. Open the nRF Connect extension in Visual Studio Code (:guilabel:`Activity Bar`).
+      #. In :guilabel:`Welcome View`, click :guilabel:`Create a new application`.
       #. Click :guilabel:`Browse nRF Connect SDK Add-on Index`.
-         The list of available add-ons appears in the quick pick.
-      #. Select the add-on that you want to install.
+      #. Select the add-on.
       #. Select the add-on version.
 
-      The extension initializes the workspace and fetches the add-on together with the compatible version of the |NCS|.
-      Depending on the speed of your internet connection, this might take some time.
-
-      For more information, see the `nRF Connect for VS Code`_ documentation.
+      The extension sets ``manifest.path`` to the add-on and runs ``west update`` for the pinned |NCS| revision.
+      See `nRF Connect for VS Code`_.
 
    .. group-tab:: Command line
 
-      To install an add-on from the command line, complete the following steps:
-
-      1. Start the toolchain environment of the compatible |NCS| version, for example v3.4.0:
+      #. Launch the toolchain for the |NCS| revision from :ref:`working_with_addons_choose_an_add_on`:
 
          .. tabs::
 
             .. group-tab:: Windows
 
-               .. code-block:: console
+               .. parsed-literal::
+                  :class: highlight
 
-                  nrfutil sdk-manager toolchain launch --ncs-version v3.4.0 --terminal
+                  nrfutil sdk-manager toolchain launch --ncs-version *version* --terminal
 
             .. group-tab:: Linux
 
-               .. code-block:: console
+               .. parsed-literal::
+                  :class: highlight
 
-                  nrfutil sdk-manager toolchain launch --ncs-version v3.4.0 --shell
+                  nrfutil sdk-manager toolchain launch --ncs-version *version* --shell
 
             .. group-tab:: macOS
 
+               .. parsed-literal::
+                  :class: highlight
+
+                  nrfutil sdk-manager toolchain launch --ncs-version *version* --shell
+
+         Replace *version* with the compatible |NCS| version (for example ``v3.4.0``).
+
+      #. Point west at the add-on manifest.
+
+         .. list-table::
+            :header-rows: 1
+            :widths: 22 39 39
+
+            * - Criteria
+              - New workspace
+              - Existing |NCS| workspace
+            * - Use when
+              - No west workspace yet, or a dedicated folder for this add-on.
+              - You already have a west workspace (often :file:`ncs` with ``manifest.path`` ``nrf``).
+            * - Manifest
+              - ``west init`` from the add-on repository (remote or local).
+              - ``git clone`` the add-on, then ``west config manifest.path <add-on-folder>``.
+
+      #. Initialize or switch the manifest:
+
+         .. tabs::
+
+            .. group-tab:: New workspace
+
+               From the parent of the workspace directory:
+
+               .. parsed-literal::
+                  :class: highlight
+
+                  west init -m *repository_URL* --mr *release_tag* *workspace-folder*
+                  cd *workspace-folder*
+
+               You can omit *workspace-folder* if you run the command inside an empty directory.
+
+               Use the ``repository_URL``, ``release_tag``, and ``add-on-folder`` values from :ref:`working_with_addons_choose_an_add_on`.
+               For development tip of tree, use ``main`` instead of a release tag.
+
+               Example (:ref:`Matter add-on <addon_ncs-matter>` v1.0.1):
+
                .. code-block:: console
 
-                  nrfutil sdk-manager toolchain launch --ncs-version v3.4.0 --shell
+                  west init -m https://github.com/nrfconnect/ncs-matter --mr v1.0.1 my-workspace
+                  cd my-workspace
 
-      #. Create an empty directory for the workspace and navigate to it:
+               Some add-ons use a local manifest instead of ``west init -m``:
 
-         .. code-block:: console
+               .. parsed-literal::
+                  :class: highlight
 
-            mkdir my-workspace
-            cd my-workspace
+                  git clone --branch *release_tag* *repository_URL* *add-on-folder*
+                  west init -l *add-on-folder*
 
-      #. Initialize the workspace from the add-on repository:
+            .. group-tab:: Existing |NCS| workspace
 
-         .. parsed-literal::
-            :class: highlight
+               .. parsed-literal::
+                  :class: highlight
 
-            west init -m *repository_URL* --mr *release_tag*
+                  cd *workspace-folder*
+                  git clone --branch *release_tag* *repository_URL* *add-on-folder*
+                  west config manifest.path *add-on-folder*
 
-         Replace *repository_URL* with the URL of the add-on repository and *release_tag* with the Git tag of the add-on release.
-         You can find the repository URL and the release tags of each add-on on the :ref:`addon_overview` page, under :guilabel:`Show details and releases`.
-         To use the development version, replace *release_tag* with ``main``.
+               Use the *add-on-folder* value from :ref:`working_with_addons_choose_an_add_on` (for example ``hid`` for the :ref:`HID add-on <addon_ncs-hid>`).
+               If not specified, use the repository name.
 
-         For example, to install the :ref:`Matter add-on <addon_ncs-matter>` v1.0.1:
-
-         .. code-block:: console
-
-            west init -m https://github.com/nrfconnect/ncs-matter --mr v1.0.1
-
-      #. Fetch the add-on dependencies, including the |NCS|:
+      #. Update the workspace:
 
          .. code-block:: console
 
             west update
 
+         For less history at the same pinned revisions (when the add-on documents it):
+
+         .. code-block:: console
+
+            west update --narrow --fetch-opt=--depth=1
+
+      #. If :file:`west.yml` imports another add-on, keep ``manifest.path`` on the top-level add-on manifest unless the add-on documentation says otherwise.
+
+Add-on-specific setup
+*********************
+
+On :guilabel:`Getting started` → *Requirements and setup*, finish any remaining steps (environment variables, ``pip install``, ``west patch apply``, ``west zephyr-export``, hardware checks, partner tools, provisioning).
+Then continue with :ref:`working_with_addons_verify_and_continue`.
+
 .. _addons_existing_workspace:
 
-Adding an add-on to an existing workspace
-=========================================
+Switching back to core |NCS|
+============================
 
-If you already have an |NCS| workspace, you can add an add-on to it by making the add-on repository the manifest repository of the workspace.
+In a shared workspace, switch back when you need the ``nrf`` manifest (core development, another add-on, or tooling that assumes ``nrf``):
 
-.. note::
-   When you switch the manifest, west updates all repositories in the workspace to the revisions defined by the add-on.
-   This also changes the |NCS| version of the workspace to the version that is compatible with the add-on.
+.. code-block:: console
 
-To add an add-on to an existing workspace, complete the following steps:
+   west config manifest.path nrf
+   west update
+   west config manifest.path
 
-1. Navigate to the root directory of the workspace, for example :file:`ncs`:
+The last command should print ``nrf``.
 
-   .. code-block:: console
+.. _working_with_addons_verify_and_continue:
 
-      cd ncs
+Verify and continue
+*******************
 
-#. Clone the add-on repository at the release tag that you want to use:
+#. Run ``west update`` and confirm it completes without errors.
+#. Check that ``west config manifest.path`` prints the *add-on-folder* value from :ref:`working_with_addons_choose_an_add_on`.
+#. Build and flash a sample for a board target on the add-on *Requirements and setup* page (see :ref:`addons_building`).
 
-   .. parsed-literal::
-      :class: highlight
-
-      git clone --branch *release_tag* *repository_URL* *addon_directory*
-
-   Replace *addon_directory* with the directory name used in the setup guide of the add-on, for example ``hid`` for the :ref:`HID add-on <addon_ncs-hid>`.
-   If the setup guide does not specify a directory name, use the repository name.
-
-#. Set the manifest path to the add-on directory:
-
-   .. parsed-literal::
-      :class: highlight
-
-      west config manifest.path *addon_directory*
-
-#. Update the workspace:
-
-   .. code-block:: console
-
-      west update
-
-To go back to working with the |NCS| without the add-on, complete the following steps:
-
-1. Set the manifest path back to the |NCS| directory:
-
-   .. code-block:: console
-
-      west config manifest.path nrf
-
-#. Update the workspace:
-
-   .. code-block:: console
-
-      west update
-
-#. Optionally, verify the manifest path:
-
-   .. code-block:: console
-
-      west config manifest.path
-
-   The command returns ``nrf``.
+If a build fails, check that ``release_tag``, the |NCS| ``revision`` in :file:`west.yml`, and the launched toolchain match the add-on compatibility table before changing ``manifest.path``.
 
 .. _addons_building:
 
-Building and running add-on samples
-***********************************
+Building and running samples
+============================
 
-After you install an add-on, you can build its samples and applications in the same way as any other |NCS| application, either using the |nRFVSC| or the ``west build`` command.
-See `Building an application`_ and `Programming an application`_ in the |NCS| documentation.
+Build and flash like any |NCS| application (|nRFVSC| or ``west build`` / ``west flash``; use sysbuild when required).
+See `Building an application`_ and `Programming an application`_.
 
-The samples and applications of each add-on are described in the add-on documentation, together with the board targets that they support.
+Available samples and board targets are described in each add-on's documentation.
 
-.. _addons_documentation:
+Related material
+****************
 
-Finding the right documentation
-*******************************
-
-The documentation of each add-on is published separately for every release, at the following location:
-
-.. parsed-literal::
-   :class: highlight
-
-   https\://nrfconnectdocs.nordicsemi.com/addons/*addon*/*version*/
-
-In this location, *version* is one of the following values:
-
-* The release number, for example ``1.0.1``, for the documentation of a specific release.
-* ``latest`` for the documentation of the development version from the ``main`` branch.
-
-Always use the documentation that matches the add-on version that you work with.
-In the add-on documentation, use the :guilabel:`Versions` menu in the page header to switch between versions.
-
-.. _addons_support:
-
-Getting help
-************
-
-If you have questions about an add-on or need technical support, use `DevZone`_, the Nordic Semiconductor community and support portal.
-For courses about the |NCS| and related technologies, see the `Nordic Developer Academy`_.
-
-To report a problem with this page, such as a missing add-on or a wrong link, create an issue in the `ncs-addons-doc repository`_.
+* :ref:`addon_catalog` — Add-on list, :ref:`addons_choosing_version`, and per-add-on setup links.
+* :ref:`ncs_addons_coverage` — Types of add-on capabilities.
+* :ref:`ncs_compatibility` — |NCS| and add-on version matrix.

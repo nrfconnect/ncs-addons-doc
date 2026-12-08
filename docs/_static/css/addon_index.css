@@ -49,6 +49,7 @@
 
 /* Generated catalog tables */
 .rst-content table.docutils.addon-overview,
+.rst-content table.docutils.addon-templates-overview,
 .rst-content table.docutils.addon-info,
 .rst-content table.docutils.addon-releases,
 .rst-content table.docutils.addon-compatibility,
@@ -58,6 +59,7 @@
 }
 
 .rst-content table.docutils.addon-overview td,
+.rst-content table.docutils.addon-templates-overview td,
 .rst-content table.docutils.addon-info td,
 .rst-content table.docutils.addon-compatibility td {
   white-space: normal;
@@ -74,17 +76,33 @@
   white-space: normal;
 }
 
-.rst-content table.docutils.addon-compatibility td ul {
+.rst-content table.docutils.addon-compatibility-detail {
+  width: 100%;
   margin-bottom: 0;
 }
 
-.rst-content table.docutils.addon-compatibility td ul li {
-  list-style: none;
-  margin: 0 0 0.2em 0;
+.rst-content table.docutils.addon-compatibility-detail td {
+  white-space: normal;
 }
 
-.rst-content table.docutils.addon-compatibility td ul li > p {
-  margin: 0;
+/*
+ * Compatibility detail label row: plain tbody cells (no thead). sphinx_ncs_theme
+ * greys the first tbody row of any table without thead; override for this table.
+ */
+.rst-content table.docutils.addon-compatibility-detail:not(:has(thead)) > tbody > tr:first-child > td,
+.rst-content table.docutils.addon-compatibility-detail:not(:has(thead)) > tbody > tr:first-child > td > p {
+  background-color: #c5e8f2 !important;
+  color: #333f48 !important;
+  font-family: Carlito, sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 400 !important;
+  line-height: 23px !important;
+  text-decoration: none !important;
+}
+
+.rst-content table.docutils.addon-compatibility-detail > tbody > tr:nth-child(even):not(:first-child) > td,
+.rst-content table.docutils.addon-compatibility-detail > tbody > tr:nth-child(even):not(:first-child) > td > p {
+  background-color: #f8f9fa !important;
 }
 
 .rst-content table.docutils.addon-releases td em {

@@ -1,6 +1,6 @@
 # nRF Connect SDK add-on catalog
 #
-# This file is the single source of truth for the add-on overview, the
+# This file is the single source of truth for the add-on catalog, the
 # per-add-on sections, the recent releases, and the compatibility matrix in this docset.
 # It is rendered by the ``addon-catalog`` directive in _extensions/addon_catalog.py.
 #
@@ -28,6 +28,14 @@
 # requires       List of ``id`` values of add-ons that this add-on builds on.
 # links          Extra links. Each entry has ``title`` and either ``page`` (relative to
 #                the latest release folder) or ``url``.
+# catalog_tier   ``standard`` (default) or ``template``. Template entries are application
+#                templates or other add-ons whose hosted docs publish only the latest
+#                revision (no per-release doc drop-down). They appear in a separate
+#                catalog section and are omitted from the compatibility matrix and recent
+#                releases table.
+# documentation_url
+#                For template tier: absolute URL of the published documentation index
+#                when docs are not served under the usual versioned add-on path.
 #
 # Release fields
 # --------------
@@ -448,3 +456,68 @@ addons:
         tag: v1.0.0
         date: 2025-03-10
         ncs: 2.9.0
+
+  - id: asset-tracker-template
+    name: Asset Tracker Template
+    catalog_tier: template
+    repo: https://github.com/nrfconnect/Asset-Tracker-Template
+    documentation_url: https://docs.nordicsemi.com/r/bundle/asset-tracker-template-latest/page/index.html
+    status: Supported
+    summary: Start from a modular reference application for nRF Cloud asset-tracking products.
+    description: |
+      The Asset Tracker Template is an application template add-on: a west manifest repository with a modular zbus and SMF architecture for cellular asset-tracking designs on nRF91 Series devices.
+      Use it as a starting point for products that connect to nRF Cloud.
+    note: |
+      Hosted documentation publishes only the latest revision.
+      Documentation is also available in the GitHub repository.
+    technologies: [nRF Cloud, LTE-M, GNSS, Bluetooth LE]
+    socs: [nRF9151, nRF9160, nRF9161]
+    releases:
+      - version: 1.6.1
+        tag: v1.6.1
+        date: 2026-09-23
+        ncs: 3.4.1
+        docs: false
+
+  - id: ncs-serial-modem-host-applications
+    name: Serial Modem Host applications
+    catalog_tier: template
+    repo: https://github.com/nrfconnect/ncs-serial-modem-host-applications
+    documentation_url: https://docs.nordicsemi.com/r/bundle/serial-modem-host-applications/page/index.html
+    status: Supported
+    summary: Build host-side firmware for Nordic Serial Modem modules (PPP and AT host applications).
+    description: |
+      Serial Modem Host applications is an application template add-on with host-side firmware for Smart Modem setups.
+      It is separate from the :ref:`Serial Modem add-on <addon_ncs-serial-modem>`, which provides the modem application on the nRF91 Series device.
+    note: |
+      Hosted documentation publishes only the latest revision.
+      Documentation is also available in the GitHub repository.
+    technologies: [nRF Cloud, LTE-M, PPP, Cellular]
+    socs: [nRF54L15, nRF54LM20B, nRF9151]
+    releases:
+      - version: 1.5.1
+        tag: v1.5.1
+        date: 2026-11-11
+        ncs: 3.5.0-preview2
+        docs: false
+
+  - id: nrfcloud-firmware
+    name: Hello nRF Cloud firmware
+    catalog_tier: template
+    repo: https://github.com/hello-nrfcloud/firmware
+    docs: https://nrfconnectdocs.nordicsemi.com/addons/addon-nrfcloud_firmware
+    status: Maintenance
+    summary: Reference firmware for bringing Thingy:91 X and compatible kits to nRF Cloud.
+    description: |
+      Hello nRF Cloud firmware is a west manifest add-on with reference applications for nRF Cloud onboarding and device management.
+      The project is mostly in maintenance mode; use it for recovery flows and compatibility with existing deployments.
+    note: |
+      Only the documentation from the latest branch is published on the documentation portal.
+    technologies: [nRF Cloud, LTE-M, GNSS]
+    socs: [nRF9151, nRF9160, nRF9161]
+    releases:
+      - version: 3.0.1
+        tag: v3.0.1
+        date: 2025-10-14
+        ncs: 3.1.0
+        docs: false

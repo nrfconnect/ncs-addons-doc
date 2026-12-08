@@ -5,64 +5,139 @@ Add-on overview
 
 .. contents::
    :local:
-   :depth: 1
+   :depth: 2
 
-The following table lists all add-ons developed and maintained by Nordic Semiconductor, together with their latest releases.
-Select an add-on name to see its details and the full list of its releases.
+Add-ons extend the |NCS| with optional stacks, libraries, samples, and reference applications in separate Git repositories.
+This page lists every add-on Nordic develops and maintains, and explains how add-ons relate to |NCS| releases.
 
-.. addon-catalog:: overview
+When you know which add-on you need, use the :ref:`addon_catalog` table, then follow :ref:`working_with_addons`.
 
-The supported SoCs listed for each add-on reflect the latest state of the add-on.
-For the board targets supported by a specific release, see the documentation of that release.
+About add-ons
+*************
 
-.. _addons_choosing_version:
+An add-on is a supplementary software package that extends |NCS| without being part of the main SDK release tree.
+It is delivered as a `west <West_>`_ manifest repository.
+:file:`west.yml` pins the |NCS| revision and any imported add-ons or modules.
 
-Choosing an add-on version
-**************************
+* Each add-on has its own repository, release notes, and hosted documentation.
+* Releases are listed in the :ref:`addon_catalog` and in the nRF Connect for VS Code add-on index.
+* Add-ons use the same toolchain, CMake/Kconfig workflow, and Zephyr boards as core |NCS|. 
+  They add product-specific sources on top.
 
-Each add-on section on this page starts with a short description of the add-on.
-Click :guilabel:`Show details and releases` to see the details of the add-on, including its status, and the list of all its available versions.
+Add-ons are not a replacement for |NCS|.
+If your boards and workflows are already covered in core |NCS| documentation, the default ``nrf`` west workspace is enough.
 
-.. _addons_versions:
+Each add-on follows its own release cycle.
+Each release is verified with one specific |NCS| version (see :ref:`ncs_compatibility` and the add-on compatibility table).
+Some add-ons build on other add-ons.
+The top-level :file:`west.yml` lists those add-ons under ``import``.
+``west update`` checks out the pinned revisions.
+For example, :ref:`Matter and Zigbee add-on <addon_ncs-matter-zigbee>` imports :ref:`Zigbee R23 add-on <addon_ncs-zigbee>`.
 
-Add-on versions
-===============
+Rationale
+=========
 
-The list of releases of each add-on contains the following versions:
+|NCS| ships on a fixed cadence with broad scope.
+Add-ons let Nordic Semiconductor ship focused or optional software on a different schedule, without putting every stack in the default download or tying it to one |NCS| release.
 
-Latest release
-  The release with the highest version number, marked with :addon-badge:`latest`.
-  Use it for new development.
+Add-ons are a good fit when support is optional or licensed separately, when a protocol or vertical must evolve on its own timeline, or when documentation is needed before full core integration.
 
-Earlier releases
-  Use an earlier release if you need to stay on an older |NCS| version, or to maintain a product that is based on that release.
-
-Preview releases
-  Releases marked with :addon-badge:`preview` give early access to upcoming features and new devices.
-  Use them only for evaluation, not for production.
-
-Development version
-  The ``main`` branch of the add-on repository, marked with :addon-badge:`development`.
-  It contains the latest changes that are not yet released, and it can change at any time.
-
-.. _addons_status:
-
-Add-on status
+Release model
 =============
 
-The **Status** row of each add-on shows one of the following values:
+An add-on version does not imply a new |NCS| major or minor version.
+Each add-on documents supported |NCS| revisions in release notes and compatibility tables.
 
-:addon-badge:`supported`
-  The add-on is suitable for product development.
-  Individual features of the add-on can still have a different `software maturity level <Software maturity levels_>`_.
-  Where the add-on documents the maturity of its features, the **Status** row links to that page.
+.. note::
+  
+  Before you change versions in production, refer to those tables.
+  Do not assume the latest |NCS| tag works with any add-on tag.
 
-:addon-badge:`experimental`
-  The add-on is available for development and evaluation, but it is not recommended for production.
-  Its interfaces and behavior can change between releases.
+.. _ncs_addons_coverage:
 
-:addon-badge:`maintenance`
-  The add-on only receives critical bug fixes and security updates.
-  Do not use it for new designs.
+What add-ons cover
+==================
 
-.. addon-catalog:: sections
+Categories below describe scope, not a product list.
+Use :ref:`addon_catalog` to pick a specific add-on.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 28 72
+
+   * - Category
+     - Description
+   * - Protocol or stack
+     - Wireless or network stack, libraries, and samples on a pinned |NCS| version.
+       Typical when core |NCS| does not ship that protocol for your SoC or release line.
+   * - Reusable capability
+     - Libraries and samples meant to integrate into your own application (for example on-device ML middleware).
+       Other add-ons may list the same repository under ``import`` in :file:`west.yml`.
+   * - Solution or vertical
+     - Reference application that combines several stacks and product logic.
+       Use to evaluate or fork a domain design; it does not replace core |NCS| getting started.
+   * - Application template
+     - End-to-end reference or host application delivered as a west manifest add-on (also listed in the nRF Connect for VS Code add-on index).
+       Hosted documentation may publish only the latest revision; see :ref:`addon_catalog_templates`.
+   * - Third-party ecosystem
+     - Partner-owned stack with its own license acceptance, accounts, or tools.
+       Read *Requirements and setup* before you install.
+   * - Program or silicon
+     - Family- or program-specific deliverable published outside the main |NCS| tree.
+       Listed in the catalog when public; otherwise your Nordic program contact provides access.
+
+Documentation for each add-on
+******************************
+
+Standard add-ons in :ref:`addon_catalog` publish versioned documentation on the documentation portal (one folder per release).
+:ref:`addon_catalog_templates` lists application templates and other add-ons whose hosted docs track only the latest revision.
+
+Typical contents for a versioned add-on:
+
+* *Requirements and setup* — Hardware, licenses, tools, and steps after :ref:`working_with_addons`.
+* Release notes and compatibility — History and add-on ↔ |NCS| mapping.
+* Samples, libraries, and configuration — Board targets, Kconfig, and devicetree.
+
+Generic |NCS| topics (toolchain install, build and flash, device guides) remain in the `Installing the nRF Connect SDK`_ and related |NCS| guides.
+
+.. _addons_documentation:
+
+Finding hosted documentation
+============================
+
+Add-on documentation is published at:
+
+.. parsed-literal::
+   :class: highlight
+
+   https\://nrfconnectdocs.nordicsemi.com/addons/*addon*/*version*/
+
+Use the release number (for example ``1.0.1``) or ``latest`` for the development branch on ``main``.
+Match the doc version to the add-on version you installed; use the :guilabel:`Versions` menu in the doc header to switch.
+
+.. _addons_support:
+
+Getting help
+============
+
+.. list-table::
+   :header-rows: 1
+   :widths: 32 68
+
+   * - If you need
+     - Where to go
+   * - Help with an add-on (usage, defects, product support)
+     - `DevZone`_
+   * - Courses on |NCS| and wireless technologies
+     - `Nordic Developer Academy`_
+   * - A fix for this catalog (missing add-on, wrong link, compatibility data)
+     - `ncs-addons-doc repository`_
+   * - To publish a new add-on in the index
+     - `ncs-app-index repository <ncs-app-index_>`_
+
+Related material
+****************
+
+* :ref:`addon_catalog` — Add-on list, releases, and setup links.
+* :ref:`working_with_addons` — Workspace setup (|nRFVSC| and west).
+* :ref:`ncs_compatibility` — Add-on and |NCS| version matrix.

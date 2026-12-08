@@ -106,6 +106,7 @@ jobs:
                 case "${file}" in
                   docs/addons.yml)
                     LINKS+="- [Recent releases (\`${file}\`)](${PREFIX}index.html)"$'\n'
+                    LINKS+="- [Add-on catalog (\`${file}\`)](${PREFIX}addon_catalog.html)"$'\n'
                     LINKS+="- [Add-on overview (\`${file}\`)](${PREFIX}addon_overview.html)"$'\n'
                     LINKS+="- [nRF Connect SDK compatibility (\`${file}\`)](${PREFIX}compatibility.html)"$'\n'
                     ;;
