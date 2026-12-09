@@ -16,6 +16,7 @@ The **nRF Connect SDK Add-ons** button in the header of the nRF Connect SDK docu
 | `docs/addon_overview.rst` | Overview table, how to choose a version, and one section per add-on. |
 | `docs/working_with_addons.rst` | Common information about add-ons and how to install them. |
 | `docs/compatibility.rst` | The nRF Connect SDK compatibility matrix. |
+| `extensions/` | Python package `ncs-addon-doc` with the Sphinx extensions shared by all add-ons (see [extensions/README.md](extensions/README.md)). |
 | `docs/_extensions/addon_catalog.py` | Sphinx extension that renders the catalog (`addon-catalog` directive). |
 | `docs/_static/css/addon_index.css` | Styles for the generated tables and badges. |
 | `scripts/check_links.py` | Checks that all external links in the built documentation resolve. |

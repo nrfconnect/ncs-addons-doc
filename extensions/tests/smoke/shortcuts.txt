@@ -1,0 +1,1 @@
+.. |ncs_version| replace:: 3.4.3

@@ -1,0 +1,1 @@
+.. _`Smoke NCS docs`: https://nrfconnectdocs.nordicsemi.com/ncs/|ncs_version|/nrf/

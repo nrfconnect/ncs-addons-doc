@@ -1,0 +1,51 @@
+name: Extensions Check
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'extensions/**'
+      - '.github/workflows/ext_check.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'extensions/**'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Set up Python
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: 3.12
+
+      - name: Install the extensions
+        run: |
+          pip install ./extensions
+
+      - name: Build the smoke test project
+        run: |
+          sphinx-build -W --keep-going -b html extensions/tests/smoke "${RUNNER_TEMP}/smoke"
+
+      - name: Check substitutions
+        run: |
+          python extensions/tests/smoke/check_output.py "${RUNNER_TEMP}/smoke"
+
+      - name: Check packaged static files
+        run: |
+          for f in page_filter.css page_filter.mjs memory_table.css memory_viz.css memory_layout.css stack_viz.css; do
+            test -f "${RUNNER_TEMP}/smoke/_static/${f}" || { echo "::error::Missing static file ${f}"; exit 1; }
+          done

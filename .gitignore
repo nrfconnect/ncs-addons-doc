@@ -9,3 +9,7 @@ __pycache__/
 # docs
 /docs/_build*
 /docs/publish
+
+# extensions package build output
+/extensions/build/
+*.egg-info/
