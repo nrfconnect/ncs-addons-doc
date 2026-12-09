@@ -9,8 +9,7 @@ on:
     branches:
       - main
     paths:
-      - '.github/doc-addon.env'
-      - '.github/actions/load-doc-config/**'
+      - '.github/actions/doc-build/**'
       - '.github/workflows/doc_build.yml'
       - 'docs/**'
   push:
@@ -32,105 +31,13 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
-      - name: Load doc add-on config
-        uses: ./.github/actions/load-doc-config
-
-      - name: Set up Python
-        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+      - name: Build documentation
+        uses: ./.github/actions/doc-build
         with:
-          python-version: 3.12
-          cache: pip
-          cache-dependency-path: docs/requirements-doc.txt
-          pip-install: |
-            -r docs/requirements-doc.txt
-
-      - name: Build
-        working-directory: docs
-        run: |
-          make html SPHINXOPTS="-W --keep-going"
-
-      - name: Check version
-        run: |
-          # The add-on index is not versioned: main is published as "latest"
-          # and pull requests are published as PR previews.
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            VERSION="pr-${{ github.event.number }}"
-          elif [[ "${GITHUB_REF}" == "refs/heads/main" ]]; then
-            VERSION="latest"
-          fi
-          echo "VERSION=${VERSION}"
-          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
-
-      - name: Prepare Azure upload
-        working-directory: docs
-        run: |
-          PUBLISH="$PWD/publish"
-          mkdir -p "$PUBLISH"
-
-          MONITOR="monitor_${{ github.run_id }}.txt"
-
-          # Create documentation upload files
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            ARCHIVE="${{ env.DOC_ADDON_NAME }}-pr-${{ github.event.number }}.zip"
-            echo "publish2 dev PR-${{ github.event.number }} ${ARCHIVE}" > "${MONITOR}"
-            echo "${{ github.event.number }}" > pr.txt
-          else
-            ARCHIVE="${{ env.DOC_ADDON_NAME }}-${VERSION}.zip"
-            echo "publish2 main ${VERSION} ${ARCHIVE}" > "${MONITOR}"
-          fi
-
-          pushd "_build_sphinx/html"
-          zip -rq "${ARCHIVE}" .
-          mv "${ARCHIVE}" "$PUBLISH"
-          popd
-
-          mv "${MONITOR}" "$PUBLISH"
-          if [[ -f pr.txt ]]; then mv pr.txt "$PUBLISH"; fi
-
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            COMMENT="${PUBLISH}/comment.txt"
-            HOST="${{ vars.NCS_DOC_PR_HOSTING_URL }}"
-            if [ -z "${HOST}" ]; then
-              HOST="https://ncsbmdoc.z6.web.core.windows.net/"
-            fi
-            HOST="${HOST%/}/"
-            PREFIX="${HOST}addons/${{ env.DOC_ADDON_NAME }}/PR-${{ github.event.pull_request.number }}/"
-            CHANGED=$(git diff --name-only --diff-filter=d "${{ github.event.pull_request.base.sha }}..HEAD")
-
-            {
-              echo "You can find the documentation preview for this PR [here](${PREFIX})."
-
-              LINKS=""
-              while IFS= read -r file; do
-                [ -z "${file}" ] && continue
-                case "${file}" in
-                  docs/addons.yml)
-                    LINKS+="- [Recent releases (\`${file}\`)](${PREFIX}index.html)"$'\n'
-                    LINKS+="- [Add-on overview (\`${file}\`)](${PREFIX}addon_overview.html)"$'\n'
-                    LINKS+="- [nRF Connect SDK compatibility (\`${file}\`)](${PREFIX}compatibility.html)"$'\n'
-                    ;;
-                  docs/*.rst)
-                    html="${file#docs/}"
-                    html="${html%.rst}.html"
-                    LINKS+="- [\`${file}\`](${PREFIX}${html})"$'\n'
-                    ;;
-                esac
-              done < <(echo "${CHANGED}" | grep -E '^docs/(.*\.rst|addons\.yml)$' || true)
-
-              if [ -n "${LINKS}" ]; then
-                echo ""
-                echo "Preview links for modified add-on index documents:"
-                echo ""
-                printf "%s" "${LINKS}"
-              fi
-            } > "${COMMENT}"
-          fi
-
-      - name: Store
-        if: ${{ !contains(github.event.pull_request.labels.*.name, 'external') || contains(github.event.pull_request.labels.*.name, 'CI-trusted-author') }}
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
-        with:
-          name: docs
-          retention-days: 5
-          path: |
-            docs/publish/*
+          addon-name: addon-index
+          sphinx-options: -W --keep-going
+          preview-extra-links: |
+            docs/addons.yml|index.html|Recent releases
+            docs/addons.yml|addon_overview.html|Add-on overview
+            docs/addons.yml|compatibility.html|nRF Connect SDK compatibility
+          pr-hosting-url: ${{ vars.NCS_DOC_PR_HOSTING_URL }}

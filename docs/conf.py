@@ -20,7 +20,7 @@ release = 'latest'
 
 DOC_BASE = Path(__file__).resolve().parent
 
-# Published location of this docset. Keep in sync with .github/doc-addon.env.
+# Published location of this docset. Keep in sync with `addon-name` in the .github/workflows/doc_*.yml callers.
 ADDON_INDEX_URL = 'https://nrfconnectdocs.nordicsemi.com/addons/addon-index/latest/index.html'
 
 # -- General configuration ---------------------------------------------------

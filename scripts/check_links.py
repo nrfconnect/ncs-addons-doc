@@ -33,6 +33,9 @@ from urllib.parse import urldefrag, urlsplit, urlunsplit
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_HTML_DIR = REPO_ROOT / 'docs' / '_build_sphinx' / 'html'
 DOCS_HOST = 'nrfconnectdocs.nordicsemi.com'
+# Docset folder of this repository on the documentation server. Keep in sync with
+# the `addon-name` passed to the documentation actions.
+DOC_ADDON_NAME = 'addon-index'
 DEFAULT_ORIGIN = 'ncsdoc.z6.web.core.windows.net'
 
 # Hosts that reject automated requests and have no reachable origin.
@@ -83,13 +86,7 @@ def collect_links(html_dir: Path) -> dict[str, set[str]]:
 
 def own_docs_prefix() -> str | None:
     """URL prefix of this docset, which is not published before the first deployment."""
-    env_file = REPO_ROOT / '.github' / 'doc-addon.env'
-    if not env_file.exists():
-        return None
-    for line in env_file.read_text(encoding='utf-8').splitlines():
-        if line.startswith('DOC_ADDON_NAME='):
-            return f'https://{DOCS_HOST}/addons/{line.split("=", 1)[1].strip()}/'
-    return None
+    return f'https://{DOCS_HOST}/addons/{DOC_ADDON_NAME}/'
 
 
 def _request_url(url: str, origin: str) -> str:

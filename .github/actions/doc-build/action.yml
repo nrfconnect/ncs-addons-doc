@@ -1,0 +1,225 @@
+# Composite action: build the Sphinx documentation of an nRF Connect SDK add-on
+# and package it for publishing (see ../doc-publish).
+#
+# The caller owns the job: triggers, permissions, `runs-on`, and the checkout
+# (with `fetch-depth: 0`, needed for the PR preview links).
+#
+# Example:
+#
+#   jobs:
+#     build:
+#       runs-on: ubuntu-24.04
+#       steps:
+#         - uses: actions/checkout@v6
+#           with:
+#             ref: ${{ github.event.pull_request.head.sha || github.sha }}
+#             fetch-depth: 0
+#         - uses: nrfconnect/ncs-addons-doc/.github/actions/doc-build@main
+#           with:
+#             addon-name: ncs-matter
+#             pr-hosting-url: ${{ vars.NCS_DOC_PR_HOSTING_URL }}
+name: Build add-on documentation
+description: Build the Sphinx documentation of an add-on and prepare the archive for publishing.
+
+inputs:
+  addon-name:
+    description: >
+      Add-on identifier. It is the docset folder on the documentation server
+      (addons/<addon-name>/), the archive name prefix, and part of the PR preview URL.
+    required: true
+  docs-dir:
+    description: Documentation directory (contains the Sphinx Makefile), relative to the repository root.
+    default: docs
+  requirements-file:
+    description: pip requirements file for the documentation build, relative to the repository root.
+    default: docs/requirements-doc.txt
+  python-version:
+    default: '3.12'
+  sphinx-options:
+    description: Extra options passed as SPHINXOPTS to make, for example "-W --keep-going".
+    default: ''
+  apt-packages:
+    description: Space-separated apt packages to install before the build, for example "graphviz plantuml".
+    default: ''
+  doxygen:
+    description: Install Doxygen ("true" or "false"). Needed when the documentation uses Breathe.
+    default: 'false'
+  doxygen-version:
+    default: '1.12.0'
+  preview-extra-links:
+    description: >
+      Extra PR preview links, one per line, as "<changed file>|<html page>|<label>".
+      A link is added when the changed file is part of the pull request. Pages
+      generated from .rst files under docs/ and samples/ are linked automatically.
+    default: ''
+  pr-hosting-url:
+    description: Base URL of the PR preview hosting (the NCS_DOC_PR_HOSTING_URL variable). A default is used if empty.
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Set doc add-on name
+      shell: bash
+      env:
+        ADDON_NAME: ${{ inputs.addon-name }}
+      run: |
+        if ! [[ "${ADDON_NAME}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+          echo "::error::Invalid addon-name: '${ADDON_NAME}'"
+          exit 1
+        fi
+        echo "DOC_ADDON_NAME=${ADDON_NAME}" >> "$GITHUB_ENV"
+
+    - name: Install system dependencies
+      if: ${{ inputs.apt-packages != '' || inputs.doxygen == 'true' }}
+      shell: bash
+      env:
+        APT_PACKAGES: ${{ inputs.apt-packages }}
+        DOXYGEN: ${{ inputs.doxygen }}
+        DOXYGEN_VERSION: ${{ inputs.doxygen-version }}
+      run: |
+        set -euo pipefail
+        if [ -n "${APT_PACKAGES}" ]; then
+          sudo apt update
+          sudo apt-get install -y ${APT_PACKAGES}
+        fi
+        if [ "${DOXYGEN}" == "true" ]; then
+          wget --no-verbose "https://github.com/doxygen/doxygen/releases/download/Release_${DOXYGEN_VERSION//./_}/doxygen-${DOXYGEN_VERSION}.linux.bin.tar.gz"
+          sudo tar xf "doxygen-${DOXYGEN_VERSION}.linux.bin.tar.gz" -C /opt
+          echo "/opt/doxygen-${DOXYGEN_VERSION}/bin" >> "$GITHUB_PATH"
+        fi
+
+    - name: Set up Python
+      uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+      with:
+        python-version: ${{ inputs.python-version }}
+        cache: pip
+        cache-dependency-path: ${{ inputs.requirements-file }}
+        pip-install: |
+          -r ${{ inputs.requirements-file }}
+
+    - name: Build
+      shell: bash
+      working-directory: ${{ inputs.docs-dir }}
+      env:
+        SPHINX_OPTIONS: ${{ inputs.sphinx-options }}
+      run: |
+        make html SPHINXOPTS="${SPHINX_OPTIONS}"
+
+    - name: Check version
+      shell: bash
+      run: |
+        VERSION_REGEX="^v([0-9a-zA-Z\.\-]+)$"
+        PREVIEW_TAG_REGEX="^preview([a-zA-Z0-9\.\-]*)$"
+        PREVIEW_BRANCH_REGEX="^preview-(.+)-branch$"
+
+        if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+          REF_NAME="${GITHUB_REF#refs/tags/}"
+          if [[ ${REF_NAME} =~ $VERSION_REGEX ]]; then
+            VERSION=${BASH_REMATCH[1]}
+          elif [[ ${REF_NAME} =~ $PREVIEW_TAG_REGEX ]]; then
+            VERSION=${REF_NAME}
+          fi
+        elif [[ "${GITHUB_REF}" == refs/heads/* ]]; then
+          REF_NAME="${GITHUB_REF#refs/heads/}"
+          if [[ ${REF_NAME} == "main" ]]; then
+            VERSION="latest"
+          elif [[ ${REF_NAME} =~ $PREVIEW_BRANCH_REGEX ]]; then
+            VERSION=${REF_NAME}
+          fi
+        elif [[ "${{ github.event_name }}" == "pull_request" ]]; then
+          VERSION="pr-${{ github.event.number }}"
+        fi
+        if [ -z "${VERSION:-}" ]; then
+          echo "::warning::Could not derive a documentation version from ${GITHUB_REF}; the result cannot be published."
+        fi
+        echo "VERSION=${VERSION:-}"
+        echo "VERSION=${VERSION:-}" >> "$GITHUB_ENV"
+
+    - name: Prepare Azure upload
+      shell: bash
+      working-directory: ${{ inputs.docs-dir }}
+      env:
+        PREVIEW_EXTRA_LINKS: ${{ inputs.preview-extra-links }}
+        HOST: ${{ inputs.pr-hosting-url }}
+      run: |
+        PUBLISH="$PWD/publish"
+        mkdir -p "$PUBLISH"
+
+        MONITOR="monitor_${{ github.run_id }}.txt"
+
+        # Create documentation upload files
+        if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+          ARCHIVE="${{ env.DOC_ADDON_NAME }}-pr-${{ github.event.number }}.zip"
+          echo "publish2 dev PR-${{ github.event.number }} ${ARCHIVE}" > "${MONITOR}"
+          echo "${{ github.event.number }}" > pr.txt
+        else
+          ARCHIVE="${{ env.DOC_ADDON_NAME }}-${VERSION}.zip"
+          echo "publish2 main ${VERSION} ${ARCHIVE}" > "${MONITOR}"
+        fi
+
+        pushd "_build_sphinx/html"
+        zip -rq "${ARCHIVE}" .
+        mv "${ARCHIVE}" "$PUBLISH"
+        popd
+
+        mv "${MONITOR}" "$PUBLISH"
+        if [[ -f pr.txt ]]; then mv pr.txt "$PUBLISH"; fi
+
+        if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+          COMMENT="${PUBLISH}/comment.txt"
+          if [ -z "${HOST}" ]; then
+            HOST="https://ncsbmdoc.z6.web.core.windows.net/"
+          fi
+          HOST="${HOST%/}/"
+          PREFIX="${HOST}addons/${{ env.DOC_ADDON_NAME }}/PR-${{ github.event.pull_request.number }}/"
+          CHANGED=$(git diff --name-only --diff-filter=d "${{ github.event.pull_request.base.sha }}..HEAD")
+
+          {
+            echo "You can find the documentation preview for this PR [here](${PREFIX})."
+
+            LINKS=""
+
+            # Pages generated from changed reStructuredText files.
+            while IFS= read -r file; do
+              [ -z "${file}" ] && continue
+              case "${file}" in
+                docs/*.rst)
+                  html="${file#docs/}"
+                  html="${html%.rst}.html"
+                  ;;
+                samples/*.rst)
+                  html="${file%.rst}.html"
+                  ;;
+                *)
+                  continue
+                  ;;
+              esac
+              LINKS+="- [\`${file}\`](${PREFIX}${html})"$'\n'
+            done < <(echo "${CHANGED}" | grep -E '^(docs|samples)/.*\.rst$' || true)
+
+            # Add-on specific links for other changed files.
+            while IFS='|' read -r src page label; do
+              [ -z "${src}" ] && continue
+              if echo "${CHANGED}" | grep -qxF -- "${src}"; then
+                LINKS+="- [${label} (\`${src}\`)](${PREFIX}${page})"$'\n'
+              fi
+            done <<< "${PREVIEW_EXTRA_LINKS}"
+
+            if [ -n "${LINKS}" ]; then
+              echo ""
+              echo "Preview links for modified ${{ env.DOC_ADDON_NAME }} documents:"
+              echo ""
+              printf "%s" "${LINKS}"
+            fi
+          } > "${COMMENT}"
+        fi
+
+    - name: Store
+      if: ${{ !contains(github.event.pull_request.labels.*.name, 'external') || contains(github.event.pull_request.labels.*.name, 'CI-trusted-author') }}
+      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      with:
+        name: docs
+        retention-days: 5
+        path: |
+          ${{ inputs.docs-dir }}/publish/*

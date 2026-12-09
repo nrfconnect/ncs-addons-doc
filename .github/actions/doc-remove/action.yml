@@ -1,0 +1,50 @@
+# Composite action: remove the PR preview of the documentation when a pull
+# request is closed.
+#
+# Example (job of a workflow triggered by `pull_request_target`, type `closed`):
+#
+#   jobs:
+#     remove:
+#       runs-on: ubuntu-24.04
+#       steps:
+#         - uses: nrfconnect/ncs-addons-doc/.github/actions/doc-remove@main
+#           with:
+#             addon-name: ncs-matter
+#             pr-storage-url: ${{ vars.NCS_DOC_PR_STORAGE_URL }}
+#             sas-prs: ${{ secrets.NCS_DOC_SAS_PRS }}
+name: Remove add-on documentation preview
+description: Remove the PR preview of the documentation from the documentation server.
+
+inputs:
+  addon-name:
+    description: Add-on identifier. Must match the one passed to doc-build.
+    required: true
+  pr-storage-url:
+    description: Storage URL for PR previews (the NCS_DOC_PR_STORAGE_URL variable).
+    required: true
+  sas-prs:
+    description: SAS token for PR previews (the NCS_DOC_SAS_PRS secret).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Set doc add-on name
+      shell: bash
+      env:
+        ADDON_NAME: ${{ inputs.addon-name }}
+      run: |
+        if ! [[ "${ADDON_NAME}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+          echo "::error::Invalid addon-name: '${ADDON_NAME}'"
+          exit 1
+        fi
+        echo "DOC_ADDON_NAME=${ADDON_NAME}" >> "$GITHUB_ENV"
+
+    - name: Try removal of PR-docs
+      shell: bash
+      env:
+        AZCOPY_CONCURRENCY_VALUE: 3000
+        PR_STORAGE_URL: ${{ inputs.pr-storage-url }}
+        SAS_PRS: ${{ inputs.sas-prs }}
+      run: |
+        azcopy rm "${PR_STORAGE_URL}addons/${DOC_ADDON_NAME}/PR-${{ github.event.number }}?${SAS_PRS}" --recursive=true || true

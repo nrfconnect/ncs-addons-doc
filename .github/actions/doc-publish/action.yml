@@ -1,0 +1,128 @@
+# Composite action: publish the documentation built by ../doc-build to the
+# documentation server and post/update the PR preview comment.
+#
+# It must be used in a job of a workflow triggered by `workflow_run` of the
+# add-on's documentation build workflow, because only then does it run in the
+# context of the default branch with access to the publishing secrets. The
+# caller needs the permissions `contents: read`, `actions: read` and
+# `pull-requests: write`.
+#
+# Composite actions cannot read the `secrets` and `vars` contexts, so the
+# caller passes them as inputs.
+#
+# Example:
+#
+#   jobs:
+#     publish:
+#       runs-on: ubuntu-24.04
+#       if: ${{ github.event.workflow_run.conclusion == 'success' }}
+#       steps:
+#         - uses: nrfconnect/ncs-addons-doc/.github/actions/doc-publish@main
+#           with:
+#             addon-name: ncs-matter
+#             pr-storage-url: ${{ vars.NCS_DOC_PR_STORAGE_URL }}
+#             storage-url: ${{ vars.NCS_DOC_STORAGE_URL }}
+#             sas-prs: ${{ secrets.NCS_DOC_SAS_PRS }}
+#             sas-main: ${{ secrets.NCS_DOC_SAS_MAIN }}
+name: Publish add-on documentation
+description: Upload the built documentation to the documentation server and update the PR preview comment.
+
+inputs:
+  addon-name:
+    description: Add-on identifier. Must match the one passed to doc-build.
+    required: true
+  build-workflow:
+    description: File name of the calling repository's documentation build workflow.
+    default: doc_build.yml
+  pr-storage-url:
+    description: Storage URL for PR previews (the NCS_DOC_PR_STORAGE_URL variable).
+    required: true
+  storage-url:
+    description: Storage URL for released documentation (the NCS_DOC_STORAGE_URL variable).
+    required: true
+  sas-prs:
+    description: SAS token for PR previews (the NCS_DOC_SAS_PRS secret).
+    required: true
+  sas-main:
+    description: SAS token for released documentation (the NCS_DOC_SAS_MAIN secret).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Set doc add-on name
+      shell: bash
+      env:
+        ADDON_NAME: ${{ inputs.addon-name }}
+      run: |
+        if ! [[ "${ADDON_NAME}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+          echo "::error::Invalid addon-name: '${ADDON_NAME}'"
+          exit 1
+        fi
+        echo "DOC_ADDON_NAME=${ADDON_NAME}" >> "$GITHUB_ENV"
+
+    - name: Download artifacts
+      uses: dawidd6/action-download-artifact@bf251b5aa9c2f7eeb574a96ee720e24f801b7c11 # v6
+      with:
+        workflow: ${{ inputs.build-workflow }}
+        run_id: ${{ github.event.workflow_run.id }}
+
+    # The artifact is named "docs", so it is extracted to ./docs.
+    - name: Unzip html archive
+      shell: bash
+      working-directory: docs
+      run: |
+        OUTDIR=$(awk 'NR==1 { if ($3 ~ /^(latest|PR-[0-9]+|[0-9]+\.[0-9a-zA-Z\.\-]+|preview[a-zA-Z0-9\.\-]*|preview-[a-zA-Z0-9\.\-]+-branch)$/) print $3 }' monitor_*.txt)
+        if [ -z "${OUTDIR}" ]; then
+          echo "Could not determine output directory from monitor file"
+          exit 1
+        fi
+        echo "OUTDIR=$OUTDIR" >> "$GITHUB_ENV"
+        unzip ${{ env.DOC_ADDON_NAME }}*.zip -d "${OUTDIR}"
+        find "${OUTDIR}" -type l -delete
+
+    - name: Obtain PR number
+      if: ${{ github.event.workflow_run.event == 'pull_request' }}
+      shell: bash
+      working-directory: docs
+      run: |
+        if [ -f pr.txt ]; then
+          PR=$(head -n 1 pr.txt | tr -cd '0-9')
+        fi
+        printf 'PR=%s\n' "$PR" >> "$GITHUB_ENV"
+
+    - name: Upload to Azure storage
+      shell: bash
+      working-directory: docs
+      env:
+        AZCOPY_CONCURRENCY_VALUE: 1024
+        PR_STORAGE_URL: ${{ inputs.pr-storage-url }}
+        STORAGE_URL: ${{ inputs.storage-url }}
+        SAS_PRS: ${{ inputs.sas-prs }}
+        SAS_MAIN: ${{ inputs.sas-main }}
+      run: |
+        if [[ "${{ github.event.workflow_run.event }}" == "pull_request" ]]; then
+          azcopy cp "${OUTDIR}" "${PR_STORAGE_URL}addons/${DOC_ADDON_NAME}?${SAS_PRS}" --recursive=true
+        elif [[ "${{ github.event.workflow_run.head_repository.full_name }}" == "${{ github.repository }}" ]]; then
+          azcopy cp "${OUTDIR}" "${STORAGE_URL}addons/${DOC_ADDON_NAME}?${SAS_MAIN}" --recursive=true
+        else
+          echo "Skipping main-branch upload from untrusted repository: ${{ github.event.workflow_run.head_repository.full_name }}"
+        fi
+
+    - name: Find Comment
+      if: ${{ github.event.workflow_run.event == 'pull_request' }}
+      uses: peter-evans/find-comment@3eae4d37986fb5a8592848f6a574fdf654e61f9e # v3
+      id: fc
+      with:
+        issue-number: ${{ env.PR }}
+        comment-author: 'github-actions[bot]'
+        body-includes: documentation preview
+
+    - name: Create or update comment
+      if: ${{ github.event.workflow_run.event == 'pull_request' }}
+      uses: peter-evans/create-or-update-comment@71345be0265236311c031f5c7866368bd1eff043 # v4
+      with:
+        comment-id: ${{ steps.fc.outputs.comment-id }}
+        issue-number: ${{ env.PR }}
+        body-path: docs/comment.txt
+        edit-mode: replace
